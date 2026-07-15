@@ -4,6 +4,13 @@ A local, single-page web app for analysing Quarto positions. Play out a game
 (both the *give a piece* and *place a piece* steps) and the built-in engine
 continuously shows the best move, alternative moves, and an evaluation bar.
 
+Two modes (header switch):
+
+- **Analyze** — you play both sides, with live engine analysis.
+- **vs Computer** — you are Player 1; the computer always answers with the
+  engine's best move. Turn "Live analysis" off for a fair game, or leave it
+  on to get hints against the machine.
+
 ## Run it
 
 Just open `index.html` in any modern browser — no server or build step needed.

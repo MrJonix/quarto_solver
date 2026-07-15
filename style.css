@@ -46,7 +46,28 @@ header {
   font-style: italic;
   margin-left: 2px;
 }
-.header-controls { display: flex; align-items: center; gap: 14px; }
+.header-controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.mode-switch {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.mode-switch button {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color .15s, background .15s;
+}
+.mode-switch button:hover:not(.active) { color: var(--text); }
+.mode-switch button.active { background: rgba(230,181,102,.16); color: var(--accent); }
 .toggle {
   display: flex; align-items: center; gap: 7px;
   color: var(--muted); font-size: 14px; cursor: pointer; user-select: none;
@@ -95,7 +116,7 @@ main {
 }
 .coord {
   display: flex; align-items: center; justify-content: center;
-  color: rgba(255,230,195,.45);
+  color: rgba(255,230,195,.65);
   font-size: 12px;
   font-variant: small-caps;
 }
@@ -195,6 +216,12 @@ main {
 .chip.draw { color: var(--muted); background: rgba(154,160,173,.13); border: 1px solid rgba(154,160,173,.4); }
 .hand-box { margin-left: auto; }
 .hand-box svg { height: 58px; }
+.hand-traits {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: -4px;
+}
 
 /* ---------- Analysis ---------- */
 .an-head { display: flex; align-items: center; gap: 10px; }
@@ -268,6 +295,8 @@ b.bad, .bad b { color: var(--bad); }
   cursor: pointer;
 }
 .alt-row:hover { background: rgba(255,255,255,.05); color: var(--text); }
+.alt-row.inert { cursor: default; }
+.alt-row.inert:hover { background: none; color: var(--muted); }
 .chip-score {
   font-size: 12px; font-weight: 700;
   padding: 2px 8px; border-radius: 999px;

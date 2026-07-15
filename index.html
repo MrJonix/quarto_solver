@@ -10,26 +10,41 @@
 
 <!-- Shared SVG gradients for the pieces -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <linearGradient id="wood-light" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#eecb90"/><stop offset="1" stop-color="#bd8a4e"/>
+  <linearGradient id="cyl-light" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#9c6d38"/><stop offset=".32" stop-color="#f6dca8"/>
+    <stop offset=".68" stop-color="#e8c288"/><stop offset="1" stop-color="#8f6231"/>
   </linearGradient>
-  <linearGradient id="wood-dark" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#7d5434"/><stop offset="1" stop-color="#402716"/>
+  <linearGradient id="cyl-dark" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#26150a"/><stop offset=".32" stop-color="#94643c"/>
+    <stop offset=".68" stop-color="#7c4f2c"/><stop offset="1" stop-color="#1d0e04"/>
+  </linearGradient>
+  <linearGradient id="sq-light" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#bd8c50"/><stop offset=".3" stop-color="#f0cf96"/>
+    <stop offset=".7" stop-color="#e4bf80"/><stop offset="1" stop-color="#aa7c44"/>
+  </linearGradient>
+  <linearGradient id="sq-dark" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#3c2412"/><stop offset=".3" stop-color="#845632"/>
+    <stop offset=".7" stop-color="#714727"/><stop offset="1" stop-color="#331d0d"/>
   </linearGradient>
   <linearGradient id="top-light" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#f8e0b0"/><stop offset="1" stop-color="#d9ab6c"/>
+    <stop offset="0" stop-color="#fce8ba"/><stop offset="1" stop-color="#dcab6b"/>
   </linearGradient>
   <linearGradient id="top-dark" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#996a41"/><stop offset="1" stop-color="#5f3f27"/>
+    <stop offset="0" stop-color="#aa7950"/><stop offset="1" stop-color="#5e3c23"/>
   </linearGradient>
-  <radialGradient id="hole">
-    <stop offset="0" stop-color="#120a04"/><stop offset="1" stop-color="#33200f"/>
+  <radialGradient id="hole-g" cx=".5" cy=".35" r=".8">
+    <stop offset="0" stop-color="#0b0501"/><stop offset=".7" stop-color="#1c0f06"/>
+    <stop offset="1" stop-color="#3a2410"/>
   </radialGradient>
 </defs></svg>
 
 <header>
   <div class="logo">QUARTO <span>Analyzer</span></div>
   <div class="header-controls">
+    <div class="mode-switch" role="tablist" title="Analyze a two-player game, or play against the engine">
+      <button data-mode="analyze" class="active">Analyze</button>
+      <button data-mode="cpu">vs Computer</button>
+    </div>
     <label class="toggle"><input type="checkbox" id="live-toggle" checked/> Live analysis</label>
     <select id="time-select" title="Engine think time">
       <option value="500">Fast · 0.5 s</option>
@@ -60,7 +75,7 @@
       <div class="eval-bar" title="Advantage: Player 1 (left) vs Player 2 (right)">
         <div id="eval-fill"></div>
       </div>
-      <div class="eval-names"><span class="p1">Player 1</span><span class="p2">Player 2</span></div>
+      <div class="eval-names"><span class="p1" id="eval-name-1">Player 1</span><span class="p2" id="eval-name-2">Player 2</span></div>
       <div id="an-verdict">—</div>
       <div id="an-best"></div>
       <div id="an-alts"></div>

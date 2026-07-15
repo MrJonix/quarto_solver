@@ -230,26 +230,32 @@ function pieceTraits(p) {
 
 function pieceSVG(p, cls = '') {
   const tall = p & 1, dark = p & 2, round = p & 4, hollow = p & 8;
-  const H = tall ? 56 : 32;
-  const baseY = 74, topY = baseY - H;
-  const body = dark ? 'url(#wood-dark)' : 'url(#wood-light)';
-  const top = dark ? 'url(#top-dark)' : 'url(#top-light)';
-  const stroke = dark ? '#2b1b0f' : '#8a6134';
+  const H = tall ? 62 : 36;
+  const baseY = 80, topY = baseY - H;
+  const bodyG = round
+    ? (dark ? 'url(#cyl-dark)' : 'url(#cyl-light)')
+    : (dark ? 'url(#sq-dark)' : 'url(#sq-light)');
+  const topG = dark ? 'url(#top-dark)' : 'url(#top-light)';
+  const stroke = dark ? '#170c04' : '#7a5127';
   const label = pieceTraits(p).join(' ');
 
-  let s = `<svg class="piece ${cls}" viewBox="0 0 60 80" role="img" aria-label="${label}">`;
-  s += `<ellipse cx="30" cy="75" rx="20" ry="4" fill="rgba(0,0,0,.35)"/>`;
+  let s = `<svg class="piece ${cls}" viewBox="0 0 64 88" role="img" aria-label="${label}">`;
+  s += `<ellipse cx="32" cy="81" rx="22" ry="4.5" fill="rgba(0,0,0,.38)"/>`;
   if (round) {
-    s += `<path d="M13 ${topY} V${baseY - 6} A17 6 0 0 0 47 ${baseY - 6} V${topY}" fill="${body}" stroke="${stroke}" stroke-width="1.2"/>`;
-    s += `<rect x="16" y="${topY + 4}" width="4" height="${H - 10}" rx="2" fill="rgba(255,255,255,.14)"/>`;
-    s += `<ellipse cx="30" cy="${topY}" rx="17" ry="6" fill="${top}" stroke="${stroke}" stroke-width="1.2"/>`;
-    if (hollow) s += `<ellipse cx="30" cy="${topY}" rx="8.5" ry="3.1" fill="url(#hole)"/>`;
+    s += `<path d="M12 ${topY} V${baseY - 7} A20 7 0 0 0 52 ${baseY - 7} V${topY}" fill="${bodyG}" stroke="${stroke}" stroke-width="1.4"/>`;
+    s += `<ellipse cx="32" cy="${topY}" rx="20" ry="7.5" fill="${topG}" stroke="${stroke}" stroke-width="1.4"/>`;
+    if (hollow) {
+      s += `<ellipse cx="32" cy="${topY}" rx="12" ry="4.6" fill="url(#hole-g)"/>`;
+      s += `<path d="M20 ${topY} A12 4.6 0 0 0 44 ${topY}" fill="none" stroke="rgba(255,235,200,.35)" stroke-width="1.1"/>`;
+    }
   } else {
-    s += `<rect x="13" y="${topY}" width="34" height="${H}" rx="3.5" fill="${body}" stroke="${stroke}" stroke-width="1.2"/>`;
-    s += `<rect x="16.5" y="${topY + 11}" width="4" height="${H - 15}" rx="2" fill="rgba(255,255,255,.12)"/>`;
-    s += `<rect x="13" y="${topY}" width="34" height="9" rx="3.5" fill="${top}"/>`;
-    s += `<line x1="14" y1="${topY + 9}" x2="46" y2="${topY + 9}" stroke="${stroke}" stroke-width=".8" opacity=".6"/>`;
-    if (hollow) s += `<rect x="21.5" y="${topY + 2.4}" width="17" height="4.4" rx="2.2" fill="url(#hole)"/>`;
+    s += `<rect x="12" y="${topY}" width="40" height="${H}" rx="4" fill="${bodyG}" stroke="${stroke}" stroke-width="1.4"/>`;
+    s += `<rect x="12" y="${topY}" width="40" height="11" rx="4" fill="${topG}"/>`;
+    s += `<line x1="13.5" y1="${topY + 11}" x2="50.5" y2="${topY + 11}" stroke="${stroke}" stroke-width="1" opacity=".65"/>`;
+    if (hollow) {
+      s += `<rect x="20" y="${topY + 2.6}" width="24" height="6.2" rx="3.1" fill="url(#hole-g)"/>`;
+      s += `<path d="M22 ${topY + 8.2} h20" fill="none" stroke="rgba(255,235,200,.3)" stroke-width="1"/>`;
+    }
   }
   s += '</svg>';
   return s;
@@ -279,6 +285,11 @@ function initUI() {
   // ---- Game state ----
   let board, hand, phase, turn, history, gameOver, winLine;
   let worker = null, analysisId = 0, analysis = null, thinking = false;
+  let mode = 'analyze'; // 'analyze' (two players) | 'cpu' (human is Player 1)
+  let cpuTimer = null;
+
+  const playerName = n => mode === 'cpu' ? (n === 1 ? 'You' : 'Computer') : `Player ${n}`;
+  const isCpuTurn = () => mode === 'cpu' && !gameOver && turn === 2;
 
   function newGame() {
     board = Array(16).fill(-1);
@@ -336,10 +347,16 @@ function initUI() {
     afterMove();
   }
 
+  function restore(s) {
+    board = s.board; hand = s.hand; phase = s.phase; turn = s.turn;
+  }
+
   function undo() {
     if (!history.length) return;
-    const s = history.pop();
-    board = s.board; hand = s.hand; phase = s.phase; turn = s.turn;
+    restore(history.pop());
+    // In vs-computer mode, also rewind the computer's actions so the
+    // human lands back on their own decision point.
+    while (mode === 'cpu' && turn === 2 && history.length) restore(history.pop());
     gameOver = null;
     winLine = null;
     afterMove();
@@ -364,10 +381,13 @@ function initUI() {
   // ---- Engine hookup ----
   function requestAnalysis() {
     if (worker) { worker.terminate(); worker = null; }
+    clearTimeout(cpuTimer);
     analysis = null;
     thinking = false;
     analysisId++;
-    if (gameOver || !liveToggle.checked) { renderAnalysis(); return; }
+    // The engine also has to run (even with hints hidden) when it is
+    // the computer's turn in vs-computer mode.
+    if (gameOver || (!liveToggle.checked && !isCpuTurn())) { renderAnalysis(); return; }
 
     const req = {
       id: analysisId,
@@ -382,11 +402,16 @@ function initUI() {
 
     const onResult = m => {
       if (m.id !== analysisId) return;
-      if (m.done) thinking = false;
-      else analysis = m;
+      if (m.done) {
+        thinking = false;
+        if (isCpuTurn()) scheduleCpuMove();
+      } else {
+        analysis = m;
+      }
       renderAnalysis();
       renderBoard();
       renderTray();
+      renderStatus();
     };
 
     try {
@@ -401,6 +426,24 @@ function initUI() {
         msgs.forEach(onResult);
       }, 30);
     }
+  }
+
+  // Play the engine's best move after a short beat (vs-computer mode).
+  function scheduleCpuMove() {
+    clearTimeout(cpuTimer);
+    const id = analysisId;
+    cpuTimer = setTimeout(() => {
+      if (id !== analysisId || !isCpuTurn()) return;
+      let move = analysis && analysis.best;
+      if (!move) {
+        // Engine produced nothing (shouldn't happen) — play any legal move.
+        move = phase === 'give'
+          ? { give: [...Array(16).keys()].find(p => !board.includes(p)) }
+          : { cell: board.indexOf(-1) };
+      }
+      if (phase === 'give') giveHand(move.give);
+      else placeHand(move.cell);
+    }, 400);
   }
 
   // ---- Rendering ----
@@ -423,14 +466,15 @@ function initUI() {
       html += `<div class="coord">${r + 1}</div>`;
       for (let c = 0; c < 4; c++) {
         const i = r * 4 + c;
+        const human = phase === 'place' && !gameOver && !isCpuTurn();
         const cls = ['cell'];
-        if (board[i] < 0 && phase === 'place' && !gameOver) cls.push('open');
+        if (board[i] < 0 && human) cls.push('open');
         if (winLine && winLine.includes(i)) cls.push('win');
         if (hintsOn() && phase === 'place' && analysis.best.cell === i && board[i] < 0) cls.push('best');
         if (board[i] < 0 && phase === 'place' && !gameOver && cellWinsWithHand(i)) cls.push('can-win');
         html += `<div class="${cls.join(' ')}" data-cell="${i}" title="${cellName(i)}">`;
         if (board[i] >= 0) html += pieceSVG(board[i], 'on-board');
-        else if (phase === 'place' && !gameOver) html += `<div class="ghost">${pieceSVG(hand)}</div>`;
+        else if (human) html += `<div class="ghost">${pieceSVG(hand)}</div>`;
         html += '</div>';
       }
     }
@@ -447,7 +491,7 @@ function initUI() {
       if (used) cls.push('used');
       if (inHand) cls.push('hand');
       if (!used && !inHand && phase === 'give' && !gameOver) {
-        cls.push('selectable');
+        if (!isCpuTurn()) cls.push('selectable');
         if (threats.some(t => engine.pieceCompletes(p, t))) cls.push('unsafe');
         if (hintsOn() && phase === 'give' && analysis.best.give === p) cls.push('best');
       }
@@ -458,18 +502,28 @@ function initUI() {
   }
 
   function renderStatus() {
+    const chip = n => `<span class="chip p${n}">${playerName(n)}</span>`;
     let html;
     if (gameOver) {
-      html = gameOver.winner
-        ? `<span class="chip p${gameOver.winner}">Player ${gameOver.winner}</span><span class="status-text">wins the game! 🏆</span>`
-        : `<span class="chip draw">Draw</span><span class="status-text">all pieces placed, no line completed.</span>`;
+      if (gameOver.winner) {
+        const verb = playerName(gameOver.winner) === 'You' ? 'win' : 'wins';
+        html = `${chip(gameOver.winner)}<span class="status-text">${verb} the game! 🏆</span>`;
+      } else {
+        html = `<span class="chip draw">Draw</span><span class="status-text">all pieces placed, no line completed.</span>`;
+      }
+    } else if (isCpuTurn()) {
+      html = `${chip(turn)}<span class="status-text">is thinking…</span>`;
+      if (phase === 'place') html += `<span class="hand-box">${pieceSVG(hand)}</span>`;
     } else if (phase === 'give') {
-      html = `<span class="chip p${turn}">Player ${turn}</span><span class="status-text">pick a piece from the tray to give <b>Player ${3 - turn}</b></span>`;
+      html = `${chip(turn)}<span class="status-text">pick a piece from the tray to give <b>${playerName(3 - turn)}</b></span>`;
     } else {
-      html = `<span class="chip p${turn}">Player ${turn}</span><span class="status-text">place this piece on the board</span>
-              <span class="hand-box">${pieceSVG(hand)}</span>`;
+      html = `${chip(turn)}<span class="status-text">place this piece on the board</span>
+              <span class="hand-box">${pieceSVG(hand)}</span>
+              <span class="hand-traits">in hand: ${pieceTraits(hand).join(' · ')}</span>`;
     }
     statusEl.innerHTML = html;
+    $('eval-name-1').textContent = playerName(1);
+    $('eval-name-2').textContent = playerName(2);
   }
 
   function scoreChip(score) {
@@ -480,17 +534,20 @@ function initUI() {
   }
 
   function verdictText(score) {
-    const me = `Player ${turn}`, opp = `Player ${3 - turn}`;
+    const me = playerName(turn), opp = playerName(3 - turn);
+    const has = n => n === 'You' ? 'have' : 'has';
+    const is = n => n === 'You' ? 'are' : 'is';
     if (score > 9000) {
       const t = Math.max(1, Math.ceil((10000 - score) / 2));
-      return `<b class="good">${me} has a forced win</b> in ${t} turn${t > 1 ? 's' : ''}.`;
+      return `<b class="good">${me} ${has(me)} a forced win</b> in ${t} turn${t > 1 ? 's' : ''}.`;
     }
     if (score < -9000) {
       const t = Math.max(1, Math.ceil((10000 + score) / 2));
-      return `<b class="bad">${opp} has a forced win</b> in ${t} turn${t > 1 ? 's' : ''} with best play.`;
+      return `<b class="bad">${opp} ${has(opp)} a forced win</b> in ${t} turn${t > 1 ? 's' : ''} with best play.`;
     }
     if (Math.abs(score) < 12) return 'Balanced position.';
-    return `${score > 0 ? me : opp} is slightly better.`;
+    const better = score > 0 ? me : opp;
+    return `${better} ${is(better)} slightly better.`;
   }
 
   function miniIcon(p) {
@@ -543,23 +600,24 @@ function initUI() {
     evalFill.style.width = (50 + 50 * Math.tanh(scoreP1 / 250)).toFixed(1) + '%';
     verdictEl.innerHTML = verdictText(score);
 
+    const cpuTurn = isCpuTurn();
     bestEl.innerHTML = `
       <div class="best-line">
-        <span class="best-label">Best:</span>
+        <span class="best-label">${cpuTurn ? 'Computer intends:' : 'Best:'}</span>
         <span class="best-move">${moveLabel(analysis.best)}</span>
       </div>
-      <button class="play-btn" id="play-best">▶ Play best move</button>`;
-    $('play-best').onclick = () => applyMove(analysis.best);
+      ${cpuTurn ? '' : '<button class="play-btn" id="play-best">▶ Play best move</button>'}`;
+    if (!cpuTurn) $('play-best').onclick = () => applyMove(analysis.best);
 
     const alts = analysis.moves.slice(0, 3);
     altsEl.innerHTML = alts.map((m, i) => {
       const ch = scoreChip(m.score);
-      return `<div class="alt-row" data-alt="${i}">
+      return `<div class="alt-row${cpuTurn ? ' inert' : ''}" data-alt="${i}">
         <span class="alt-move">${i + 1}. ${moveLabel(m)}</span>
         <span class="chip-score ${ch.c}" title="${ch.tip}">${ch.t}</span>
       </div>`;
     }).join('');
-    altsEl.querySelectorAll('.alt-row').forEach(row => {
+    if (!cpuTurn) altsEl.querySelectorAll('.alt-row').forEach(row => {
       row.onclick = () => applyMove(alts[+row.dataset.alt]);
     });
   }
@@ -568,18 +626,29 @@ function initUI() {
     if (!gameOver) { overlayEl.classList.add('hidden'); return; }
     overlayEl.classList.remove('hidden');
     overlayText.innerHTML = gameOver.winner
-      ? `🏆 Player ${gameOver.winner} wins!`
+      ? `🏆 ${playerName(gameOver.winner)} ${playerName(gameOver.winner) === 'You' ? 'win!' : 'wins!'}`
       : '🤝 It’s a draw';
   }
 
   // ---- Events ----
   boardEl.addEventListener('click', e => {
+    if (isCpuTurn()) return;
     const cell = e.target.closest('[data-cell]');
     if (cell) placeHand(+cell.dataset.cell);
   });
   trayEl.addEventListener('click', e => {
+    if (isCpuTurn()) return;
     const slot = e.target.closest('[data-piece]');
     if (slot && slot.classList.contains('selectable')) giveHand(+slot.dataset.piece);
+  });
+  document.querySelectorAll('.mode-switch button').forEach(btn => {
+    btn.onclick = () => {
+      if (mode === btn.dataset.mode) return;
+      mode = btn.dataset.mode;
+      document.querySelectorAll('.mode-switch button')
+        .forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      afterMove();
+    };
   });
   $('undo').onclick = undo;
   $('reset').onclick = newGame;
