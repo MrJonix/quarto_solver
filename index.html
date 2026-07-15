@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Quarto Analyzer</title>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- Shared SVG gradients for the pieces -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="wood-light" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#eecb90"/><stop offset="1" stop-color="#bd8a4e"/>
+  </linearGradient>
+  <linearGradient id="wood-dark" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#7d5434"/><stop offset="1" stop-color="#402716"/>
+  </linearGradient>
+  <linearGradient id="top-light" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f8e0b0"/><stop offset="1" stop-color="#d9ab6c"/>
+  </linearGradient>
+  <linearGradient id="top-dark" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#996a41"/><stop offset="1" stop-color="#5f3f27"/>
+  </linearGradient>
+  <radialGradient id="hole">
+    <stop offset="0" stop-color="#120a04"/><stop offset="1" stop-color="#33200f"/>
+  </radialGradient>
+</defs></svg>
+
+<header>
+  <div class="logo">QUARTO <span>Analyzer</span></div>
+  <div class="header-controls">
+    <label class="toggle"><input type="checkbox" id="live-toggle" checked/> Live analysis</label>
+    <select id="time-select" title="Engine think time">
+      <option value="500">Fast · 0.5 s</option>
+      <option value="1500" selected>Normal · 1.5 s</option>
+      <option value="4000">Deep · 4 s</option>
+    </select>
+  </div>
+</header>
+
+<main>
+  <section class="board-wrap">
+    <div id="board"></div>
+    <div id="overlay" class="hidden">
+      <div id="overlay-text"></div>
+      <button id="overlay-reset">New game</button>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="card" id="status-card"></div>
+
+    <div class="card" id="analysis-card">
+      <div class="an-head">
+        <h3>Analysis</h3>
+        <span id="an-depth" class="badge">…</span>
+        <span id="an-spin" class="spinner hidden"></span>
+      </div>
+      <div class="eval-bar" title="Advantage: Player 1 (left) vs Player 2 (right)">
+        <div id="eval-fill"></div>
+      </div>
+      <div class="eval-names"><span class="p1">Player 1</span><span class="p2">Player 2</span></div>
+      <div id="an-verdict">—</div>
+      <div id="an-best"></div>
+      <div id="an-alts"></div>
+    </div>
+
+    <div class="card" id="tray-card">
+      <h3>Pieces</h3>
+      <div id="tray"></div>
+      <p class="legend">Each piece is tall/short · light/dark · round/square · solid/hollow.
+      A red dot marks pieces that would let the opponent win immediately.</p>
+    </div>
+
+    <div class="actions">
+      <button id="undo" title="Undo last action (⌘Z)">↩ Undo</button>
+      <button id="reset">↺ Reset</button>
+    </div>
+  </aside>
+</main>
+
+<footer>Line up four pieces sharing any attribute to win. Engine: negamax with alpha–beta pruning &amp; iterative deepening — runs locally in your browser.</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
