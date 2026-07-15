@@ -385,9 +385,10 @@ function initUI() {
     analysis = null;
     thinking = false;
     analysisId++;
-    // The engine also has to run (even with hints hidden) when it is
-    // the computer's turn in vs-computer mode.
-    if (gameOver || (!liveToggle.checked && !isCpuTurn())) { renderAnalysis(); return; }
+    // vs computer: the engine only runs for the computer's own moves;
+    // in analyze mode it runs whenever live analysis is on.
+    const needed = mode === 'cpu' ? isCpuTurn() : liveToggle.checked;
+    if (gameOver || !needed) { renderAnalysis(); return; }
 
     const req = {
       id: analysisId,
@@ -456,7 +457,8 @@ function initUI() {
   }
 
   function hintsOn() {
-    return liveToggle.checked && !gameOver && analysis && analysis.best;
+    // Hints are an analyze-mode feature; vs the computer you play unaided.
+    return mode === 'analyze' && liveToggle.checked && !gameOver && analysis && analysis.best;
   }
 
   function renderBoard() {
@@ -471,7 +473,7 @@ function initUI() {
         if (board[i] < 0 && human) cls.push('open');
         if (winLine && winLine.includes(i)) cls.push('win');
         if (hintsOn() && phase === 'place' && analysis.best.cell === i && board[i] < 0) cls.push('best');
-        if (board[i] < 0 && phase === 'place' && !gameOver && cellWinsWithHand(i)) cls.push('can-win');
+        if (mode === 'analyze' && board[i] < 0 && phase === 'place' && !gameOver && cellWinsWithHand(i)) cls.push('can-win');
         html += `<div class="${cls.join(' ')}" data-cell="${i}" title="${cellName(i)}">`;
         if (board[i] >= 0) html += pieceSVG(board[i], 'on-board');
         else if (human) html += `<div class="ghost">${pieceSVG(hand)}</div>`;
@@ -482,7 +484,8 @@ function initUI() {
   }
 
   function renderTray() {
-    const threats = phase === 'give' && !gameOver ? engine.computeThreats(board) : [];
+    const threats = mode === 'analyze' && phase === 'give' && !gameOver
+      ? engine.computeThreats(board) : [];
     let html = '';
     for (const p of TRAY_ORDER) {
       const used = board.includes(p);
@@ -567,6 +570,26 @@ function initUI() {
   function renderAnalysis() {
     spinEl.classList.toggle('hidden', !thinking);
 
+    // vs computer: never reveal moves or evaluation to the human player.
+    if (mode === 'cpu') {
+      evalFill.style.width = '50%';
+      bestEl.innerHTML = '';
+      altsEl.innerHTML = '';
+      if (gameOver) {
+        depthEl.textContent = '—';
+        verdictEl.innerHTML = gameOver.winner
+          ? (gameOver.winner === 1 ? '<b class="good">You win.</b>' : '<b class="bad">The computer wins.</b>')
+          : 'The game is a draw.';
+      } else if (isCpuTurn()) {
+        depthEl.textContent = analysis ? `depth ${analysis.depth}` : '…';
+        verdictEl.innerHTML = 'Computer is thinking…';
+      } else {
+        depthEl.textContent = 'hidden';
+        verdictEl.innerHTML = 'No hints while playing against the computer — switch to <b>Analyze</b> mode to review the position.';
+      }
+      return;
+    }
+
     if (!liveToggle.checked) {
       depthEl.textContent = 'off';
       verdictEl.innerHTML = 'Live analysis is switched off.';
@@ -600,24 +623,23 @@ function initUI() {
     evalFill.style.width = (50 + 50 * Math.tanh(scoreP1 / 250)).toFixed(1) + '%';
     verdictEl.innerHTML = verdictText(score);
 
-    const cpuTurn = isCpuTurn();
     bestEl.innerHTML = `
       <div class="best-line">
-        <span class="best-label">${cpuTurn ? 'Computer intends:' : 'Best:'}</span>
+        <span class="best-label">Best:</span>
         <span class="best-move">${moveLabel(analysis.best)}</span>
       </div>
-      ${cpuTurn ? '' : '<button class="play-btn" id="play-best">▶ Play best move</button>'}`;
-    if (!cpuTurn) $('play-best').onclick = () => applyMove(analysis.best);
+      <button class="play-btn" id="play-best">▶ Play best move</button>`;
+    $('play-best').onclick = () => applyMove(analysis.best);
 
     const alts = analysis.moves.slice(0, 3);
     altsEl.innerHTML = alts.map((m, i) => {
       const ch = scoreChip(m.score);
-      return `<div class="alt-row${cpuTurn ? ' inert' : ''}" data-alt="${i}">
+      return `<div class="alt-row" data-alt="${i}">
         <span class="alt-move">${i + 1}. ${moveLabel(m)}</span>
         <span class="chip-score ${ch.c}" title="${ch.tip}">${ch.t}</span>
       </div>`;
     }).join('');
-    if (!cpuTurn) altsEl.querySelectorAll('.alt-row').forEach(row => {
+    altsEl.querySelectorAll('.alt-row').forEach(row => {
       row.onclick = () => applyMove(alts[+row.dataset.alt]);
     });
   }
@@ -647,6 +669,7 @@ function initUI() {
       mode = btn.dataset.mode;
       document.querySelectorAll('.mode-switch button')
         .forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      liveToggle.disabled = mode === 'cpu';
       afterMove();
     };
   });

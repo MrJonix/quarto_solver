@@ -8,8 +8,9 @@ Two modes (header switch):
 
 - **Analyze** — you play both sides, with live engine analysis.
 - **vs Computer** — you are Player 1; the computer always answers with the
-  engine's best move. Turn "Live analysis" off for a fair game, or leave it
-  on to get hints against the machine.
+  engine's best move. All hints (best move, evaluation, warning dots) are
+  hidden so you play unaided — switch back to Analyze mode any time to
+  review the position.
 
 ## Run it
 
